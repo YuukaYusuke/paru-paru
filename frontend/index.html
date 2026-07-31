@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ParuSehat — Screening Risiko Paru</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/echarts@5/dist/echarts.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+  :root {
+    --primary: #059669;
+    --primary-hover: #047857;
+    --primary-dark: #065f46;
+    --primary-light: #ecfdf5;
+    --primary-border: #a7f3d0;
+    --accent: #0284c7;
+    --accent-light: #f0f9ff;
+    --bg-main: #f8fafc;
+    --card-bg: rgba(255, 255, 255, 0.95);
+    --text-main: #0f172a;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 8px;
+    --shadow-soft: 0 10px 25px -5px rgba(15, 23, 42, 0.04), 0 8px 10px -6px rgba(15, 23, 42, 0.02);
+    --shadow-hover: 0 20px 30px -10px rgba(5, 150, 105, 0.12), 0 10px 12px -5px rgba(0, 0, 0, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg-main); color: var(--text-main); }
+  #app { display: flex; min-height: 100vh; }
+
+  /* SIDEBAR STYLING */
+  .sidebar {
+    width: 260px; flex: 0 0 260px;
+    background: linear-gradient(180deg, #064e3b 0%, #065f46 60%, #0f766e 100%);
+    color: #f0fdf4;
+    padding: 1.5rem 1rem;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 0.5rem;
+    box-shadow: 4px 0 25px rgba(0,0,0,0.06);
+    z-index: 10;
+  }
+  .brand { text-align: center; padding: 0.5rem 0 1rem 0; }
+  .brand .emoji { font-size: 2.8rem; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2)); }
+  .brand .name { font-size: 1.25rem; font-weight: 800; margin-top: 0.5rem; letter-spacing: -0.02em; color: #ffffff; }
+  .brand .tagline { font-size: 0.75rem; color: #a7f3d0; margin-top: 0.2rem; font-weight: 500; }
+  .sidebar hr { border: none; border-top: 1px solid rgba(255,255,255,0.12); margin: 0.5rem 0; }
+
+  .nav-item {
+    display: flex; align-items: center; width: 100%; text-align: left;
+    background: transparent; border: none; cursor: pointer;
+    color: #d1fae5; font-family: inherit; font-size: 0.9rem; font-weight: 600;
+    padding: 0.7rem 1rem; border-radius: 12px; margin-bottom: 0.1rem;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.1); color: #fff; transform: translateX(3px); }
+  .nav-item.active { background: #ffffff; color: var(--primary-dark); font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+  .sidebar-widget {
+    background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 14px;
+    padding: 0.85rem; margin: 0.4rem 0; font-size: 0.8rem;
+  }
+  .health-badge { text-align: center; border-radius: 14px; padding: 0.85rem; margin: 0.4rem 0; box-shadow: 0 4px 12px rgba(0,0,0,0.1); transition: all 0.3s; }
+  .model-status { font-size: 0.75rem; color: #a7f3d0; line-height: 1.4; }
+
+  /* MAIN CONTENT AREA */
+  .main { flex: 1; min-width: 0; padding: 2.25rem; max-width: 1280px; margin: 0 auto; }
+
+  /* CARDS & CONTAINERS */
+  .hero-card {
+    background: linear-gradient(135deg, #059669 0%, #0d9488 50%, #0284c7 100%);
+    border-radius: var(--radius-lg); padding: 2.25rem 2.5rem; color: white; margin-bottom: 2rem;
+    box-shadow: 0 15px 30px -5px rgba(5, 150, 105, 0.25);
+    position: relative; overflow: hidden;
+  }
+  .hero-card::after {
+    content: '🫁'; position: absolute; right: -10px; bottom: -30px; font-size: 11rem; opacity: 0.12; pointer-events: none;
+  }
+  .hero-card h1 { font-size: 2rem; font-weight: 800; margin: 0 0 0.5rem 0; color: #fff; letter-spacing: -0.025em; }
+  .hero-card p { font-size: 1.05rem; opacity: 0.95; margin: 0; line-height: 1.6; max-width: 750px; font-weight: 400; }
+
+  .section-card {
+    background: var(--card-bg); border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg); padding: 1.75rem; margin-bottom: 1.75rem;
+    box-shadow: var(--shadow-soft); transition: box-shadow 0.25s ease;
+  }
+  .section-card:hover { box-shadow: var(--shadow-hover); }
+
+  .section-title {
+    font-size: 1.15rem; font-weight: 700; color: var(--text-main);
+    margin: 0 0 1.25rem 0; padding-bottom: 0.5rem; border-bottom: 2px solid #f1f5f9;
+    display: flex; align-items: center; gap: 0.5rem; letter-spacing: -0.01em;
+  }
+
+  .grid { display: grid; gap: 1.25rem; }
+  .grid-5 { grid-template-columns: repeat(5, 1fr); }
+  .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 1024px) { .grid-5, .grid-4 { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 768px) { .grid-5, .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+  /* METRICS & WIDGETS */
+  .metric-card {
+    background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-md);
+    padding: 1.25rem 1rem; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .metric-card:hover { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(0,0,0,0.05); }
+  .metric-card .label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric-card .value { font-size: 1.65rem; font-weight: 800; color: var(--primary-dark); margin-top: 0.25rem; }
+
+  .info-box {
+    background: var(--accent-light); border-left: 4px solid var(--accent); border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    padding: 1rem 1.25rem; margin: 1.25rem 0; color: #0369a1; font-size: 0.9rem; line-height: 1.5;
+  }
+
+  /* TABLES ENHANCEMENTS */
+  .table-container { border-radius: var(--radius-md); border: 1px solid var(--border-color); overflow: hidden; background: #fff; }
+  .table-scroll { overflow-x: auto; max-height: 480px; }
+  table.data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.85rem; }
+  table.data-table th {
+    position: sticky; top: 0; background: #f8fafc; color: var(--text-muted);
+    font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em;
+    padding: 0.85rem 1rem; border-bottom: 2px solid var(--border-color); text-align: left; z-index: 2;
+  }
+  table.data-table td { padding: 0.75rem 1rem; border-bottom: 1px solid #f1f5f9; color: var(--text-main); }
+  table.data-table tbody tr:nth-child(even) { background-color: #f8fafc/50; }
+  table.data-table tbody tr:hover { background-color: var(--primary-light); }
+  .td-numeric { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  /* FORMS & INPUTS */
+  label.field-label { display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 0.4rem; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; padding: 0.65rem 0.85rem; border-radius: 10px; border: 1px solid #cbd5e1;
+    font-family: inherit; font-size: 0.9rem; background: #fff; color: var(--text-main);
+    transition: all 0.2s ease; outline: none;
+  }
+  input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus {
+    border-color: var(--primary); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+  }
+  input[type=range] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .field { margin-bottom: 1rem; }
+
+  .radio-group { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .radio-pill {
+    border: 1px solid #cbd5e1; border-radius: 999px; padding: 0.5rem 1rem;
+    cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #475569; background: #fff;
+    transition: all 0.2s ease; user-select: none;
+  }
+  .radio-pill:hover { border-color: var(--primary); color: var(--primary); }
+  .radio-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 4px 10px rgba(5, 150, 105, 0.2); }
+
+  /* BUTTONS & TABS */
+  .btn {
+    font-family: inherit; font-weight: 700; border: none; border-radius: 12px;
+    padding: 0.85rem 1.6rem; cursor: pointer; font-size: 0.95rem; transition: all 0.2s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--primary), var(--primary-hover)); color: #fff; width: 100%;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+  }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(5, 150, 105, 0.35); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+  .btn-danger:hover { background: #fee2e2; }
+
+  .tabs { display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border-color); margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .tab-btn {
+    font-family: inherit; background: none; border: none; cursor: pointer;
+    padding: 0.65rem 1.2rem; font-size: 0.9rem; font-weight: 600; color: var(--text-muted);
+    border-bottom: 3px solid transparent; margin-bottom: -2px; transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--primary); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
+
+  /* PROGRESS BAR */
+  .progress-container { width: 100%; }
+  .progress-bar-track { background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #0284c7); border-radius: 999px; transition: width 0.5s ease; }
+  .progress-label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-top: 0.3rem; display: flex; justify-content: space-between; }
+
+  /* COMPARISON CARDS */
+  .comparison-card {
+    background: #fff; border: 2px solid var(--border-color); border-radius: var(--radius-md);
+    padding: 1.25rem; transition: all 0.25s ease; position: relative;
+  }
+  .comparison-card.highlight { border-color: var(--primary); box-shadow: 0 8px 20px rgba(5, 150, 105, 0.12); }
+  .comparison-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .comparison-title { font-size: 1.1rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 0.5rem; }
+
+  /* RESULT REPORTS */
+  .report-card {
+    background: #ffffff; border-radius: var(--radius-lg); border: 1px solid var(--border-color);
+    padding: 2rem; box-shadow: var(--shadow-hover); text-align: center; margin-top: 1.5rem;
+  }
+  .score-circle {
+    width: 110px; height: 110px; border-radius: 50%; margin: 0 auto 1rem auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+  }
+  .score-circle .number { font-size: 2rem; line-height: 1; }
+  .score-circle .unit { font-size: 0.75rem; text-transform: uppercase; opacity: 0.9; }
+
+  .badge {
+    display: inline-block; padding: 0.35rem 0.85rem; border-radius: 999px;
+    font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .badge-success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+  .badge-warning { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+  .badge-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+
+  /* LUNG FRAME CONTAINER */
+  .lung-container {
+    background: linear-gradient(180deg, #f0fdf4 0%, #e0f2fe 100%);
+    border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-color);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.03);
+  }
+  .lung-frame { width: 100%; height: 480px; border: none; display: block; }
+
+  /* LOADING & MISC */
+  .loading-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; width: 100%; gap: 1rem; color: var(--primary-dark); font-weight: 700;
+  }
+  .spinner {
+    width: 44px; height: 44px; border: 4px solid #a7f3d0; border-top-color: var(--primary);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  details.history-item { background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem 1.15rem; margin-bottom: 0.75rem; }
+  details.history-item summary { cursor: pointer; font-weight: 700; color: var(--text-main); }
+
+  .chart-grid { margin-top: 0.5rem; }
+  .chart-card { display: flex; flex-direction: column; }
+  .chart-card-title {
+    font-weight: 700; font-size: 0.95rem; color: var(--primary-dark);
+    margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
+  }
+  .chart-box { width: 100%; height: 320px; }
+  .chart-toggle { display: flex; gap: 0.35rem; }
+  .chart-toggle .radio-pill { padding: 0.25rem 0.65rem; font-size: 0.74rem; border-radius: 999px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <template v-if="!ready">
+    <div class="loading-screen">
+      <div class="spinner"></div>
+      <div>Melatih model ML (data + augmentasi + GridSearch)…</div>
+    </div>
+  </template>
+
+  <template v-else>
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="emoji">🫁</div>
+        <div class="name">ParuSehat</div>
+        <div class="tagline">Medical Screening Dashboard</div>
+      </div>
+      <hr />
+      <button v-for="item in menu" :key="item.key"
+        class="nav-item" :class="{ active: tab === item.key }"
+        @click="setTab(item.key)">
+        {{ item.label }}
+      </button>
+      <hr />
+
+      <div class="health-badge" v-if="lungTier && lungTier.tier_key" :style="{
+          background: lungTier.tier_pesan.bg,
+          border: '2px solid ' + lungTier.tier_pesan.border
+        }">
+        <div style="font-size:1.1rem" :style="{color: lungTier.tier_pesan.color}">
+          {{ lungTier.tier_pesan.badge }} Tier {{ lungTier.tier_pesan.tier_rank }}
+        </div>
+        <div style="font-weight:700" :style="{color: lungTier.tier_pesan.color}">{{ lungTier.tier_pesan.label }}</div>
+      </div>
+      <div class="health-badge" v-else-if="lungTier" style="background:linear-gradient(135deg,#ecfdf5,#d1fae5);border:2px solid #34d399;">
+        <div style="font-size:1.3rem;color:#047857;">✨</div>
+        <div style="font-weight:700;color:#047857;">Paru Sehat</div>
+      </div>
+      <div class="sidebar-widget model-status" v-else>Isi riwayat rokok di Konsultasi — badge paru muncul di sini</div>
+
+      <hr />
+      <div v-if="beranda" class="sidebar-widget">
+        <div style="font-size:0.85rem;font-weight:700;color:#fff;margin-bottom:0.25rem;">Status Model</div>
+        <div class="model-status">Best: <strong>{{ beranda.best_model }}</strong></div>
+        <div class="model-status">F1 Score = <strong>{{ beranda.best_f1.toFixed(4) }}</strong></div>
+      </div>
+      <hr style="margin-top:auto;" />
+      <div class="model-status" style="text-align:center;opacity:0.75;padding-bottom:0.5rem;">ParuSehat v2.0 · Clinical ML</div>
+    </aside>
+
+    <!-- MAIN CONTAINER -->
+    <main class="main">
+
+      <!-- BERANDA -->
+      <section v-if="tab === 'beranda' && beranda">
+        <div class="hero-card">
+          <h1>ParuSehat Dashboard</h1>
+          <p>Screening risiko kesehatan paru-paru berbasis Machine Learning — analisis data medis interaktif, pelatihan model klinis, dan simulasi organ visual.</p>
+        </div>
+
+        <div class="grid grid-5" style="margin-bottom: 1.75rem;">
+          <div class="metric-card"><div class="label">Total Dataset</div><div class="value">{{ beranda.dataset_count.toLocaleString() }}</div></div>
+          <div class="metric-card"><div class="label">Jumlah Fitur</div><div class="value">{{ beranda.feature_count }}</div></div>
+          <div class="metric-card"><div class="label">Best F1 Score</div><div class="value">{{ pct(beranda.best_f1) }}</div></div>
+          <div class="metric-card"><div class="label">Best ROC-AUC</div><div class="value">{{ pct(beranda.best_roc_auc) }}</div></div>
+          <div class="metric-card"><div class="label">Model Utama</div><div class="value">{{ beranda.best_model.split(' ')[0] }}</div></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">⚡ Pipeline Machine Learning</div>
+          <div class="grid grid-3">
+            <div class="metric-card" style="text-align:left; padding: 1.25rem;" v-for="s in beranda.pipeline_steps" :key="s.title">
+              <div style="font-size:1.8rem; margin-bottom:0.5rem;">{{ s.icon }}</div>
+              <div style="font-weight:700; color:var(--text-main); margin-bottom:0.35rem;">{{ s.title }}</div>
+              <div style="font-size:0.82rem; color:var(--text-muted); line-height:1.5;">{{ s.desc }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">📊 Perbandingan Algoritma Model</div>
+          <div class="grid grid-2">
+            <div class="comparison-card" :class="{ highlight: beranda.best_model.includes('Decision Tree') }">
+              <div class="comparison-header">
+                <div class="comparison-title">🌳 Decision Tree Classifier</div>
+                <span v-if="beranda.best_model.includes('Decision Tree')" class="badge badge-success">Best Fit</span>
+              </div>
+              <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:1rem;">GridSearch: max_depth, min_samples_split, criterion</p>
+              <div class="grid grid-2">
+                <div class="metric-card"><div class="label">F1 Test</div><div class="value" style="font-size:1.3rem;">{{ pct(beranda.dt.f1) }}</div></div>
+                <div class="metric-card"><div class="label">ROC-AUC</div><div class="value" style="font-size:1.3rem;">{{ pct(beranda.dt.roc_auc) }}</div></div>
+              </div>
+            </div>
+
+            <div class="comparison-card" :class="{ highlight: beranda.best_model.includes('Naive Bayes') }">
+              <div class="comparison-header">
+                <div class="comparison-title">📊 Naive Bayes (Gaussian)</div>
+                <span v-if="beranda.best_model.includes('Naive Bayes')" class="badge badge-success">Best Fit</span>
+              </div>
+              <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:1rem;">GridSearch: var_smoothing</p>
+              <div class="grid grid-2">
+                <div class="metric-card"><div class="label">F1 Test</div><div class="value" style="font-size:1.3rem;">{{ pct(beranda.nb.f1) }}</div></div>
+                <div class="metric-card"><div class="label">ROC-AUC</div><div class="value" style="font-size:1.3rem;">{{ pct(beranda.nb.roc_auc) }}</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-box">
+            🎯 Model Rekomendasi Utama: <strong>{{ beranda.best_model }}</strong> dengan F1-Score tertinggi pada data pengujian (Test set).
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">⚖️ Distribusi Label Dataset</div>
+          <div v-for="(count, label) in beranda.label_distribution" :key="label" style="margin-bottom:1rem;">
+            <div class="progress-label" style="margin-bottom:0.3rem;">
+              <span>{{ label }}</span>
+              <span style="color:var(--text-main); font-weight:700;">{{ count.toLocaleString() }} sampel</span>
+            </div>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" :style="{ width: (count / beranda.dataset_count * 100) + '%' }"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DATASET & PREPROCESSING -->
+      <section v-if="tab === 'preprocessing' && prep">
+        <div class="hero-card">
+          <h1>Dataset & Preprocessing</h1>
+          <p>Eksplorasi data medis mentah, transformasi kategorial, dan pemetaan Label Encoding.</p>
+        </div>
+
+        <div class="grid grid-3" style="margin-bottom:1.5rem;">
+          <div class="metric-card"><div class="label">Jumlah Baris</div><div class="value">{{ prep.row_count.toLocaleString() }}</div></div>
+          <div class="metric-card"><div class="label">Total Kolom</div><div class="value">{{ prep.col_count }}</div></div>
+          <div class="metric-card"><div class="label">Fitur Prediktor</div><div class="value">{{ prep.feature_count }}</div></div>
+        </div>
+
+        <div class="section-card">
+          <div class="tabs">
+            <button class="tab-btn" :class="{active: prepTab==='raw'}" @click="prepTab='raw'">Data Mentah (Raw)</button>
+            <button class="tab-btn" :class="{active: prepTab==='processed'}" @click="prepTab='processed'">Setelah Preprocessing</button>
+            <button class="tab-btn" :class="{active: prepTab==='encoding'}" @click="prepTab='encoding'">Label Encoding Map</button>
+          </div>
+
+          <div class="table-container table-scroll" v-if="prepTab === 'raw'">
+            <table class="data-table">
+              <thead><tr><th v-for="c in Object.keys(prep.raw_preview[0])" :key="c">{{ c }}</th></tr></thead>
+              <tbody><tr v-for="(row, i) in prep.raw_preview" :key="i">
+                <td v-for="c in Object.keys(row)" :key="c" :class="{ 'td-numeric': typeof row[c] === 'number' }">{{ row[c] }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+
+          <div class="table-container table-scroll" v-if="prepTab === 'processed'">
+            <table class="data-table">
+              <thead><tr><th v-for="c in Object.keys(prep.processed_preview[0])" :key="c">{{ c }}</th></tr></thead>
+              <tbody><tr v-for="(row, i) in prep.processed_preview" :key="i">
+                <td v-for="c in Object.keys(row)" :key="c" :class="{ 'td-numeric': typeof row[c] === 'number' }">{{ row[c] }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+
+          <div v-if="prepTab === 'encoding'">
+            <div class="info-box">Mapping Label Encoder mengonversi nilai kategorial menjadi representasi numerik untuk pemrosesan ML.</div>
+            <div class="table-container table-scroll">
+              <table class="data-table">
+                <thead><tr><th>Kolom</th><th>Nilai Asli</th><th class="td-numeric">Nilai Encoded</th></tr></thead>
+                <tbody><tr v-for="(m, i) in prep.encoding_map" :key="i">
+                  <td><strong>{{ m.kolom }}</strong></td><td>{{ m.nilai_asli }}</td><td class="td-numeric"><span class="badge badge-success">{{ m.nilai_encoded }}</span></td>
+                </tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PIPELINE ML -->
+      <section v-if="tab === 'pipeline' && metrics">
+        <div class="hero-card">
+          <h1>Pipeline Machine Learning</h1>
+          <p>Arsitektur alur data dari pemisahan dataset, tuning hyperparameter, hingga evaluasi K-Fold CV.</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">1. Pembagian Dataset (Data Split)</div>
+          <div class="grid grid-3" style="margin-bottom:1.25rem;">
+            <div class="metric-card"><div class="label">Train Set ({{ metrics.split.train_pct }}%)</div><div class="value">{{ metrics.split.train.toLocaleString() }}</div></div>
+            <div class="metric-card"><div class="label">Validation Set ({{ metrics.split.val_pct }}%)</div><div class="value">{{ metrics.split.val.toLocaleString() }}</div></div>
+            <div class="metric-card"><div class="label">Test Set ({{ metrics.split.test_pct }}%)</div><div class="value">{{ metrics.split.test.toLocaleString() }}</div></div>
+          </div>
+
+          <div class="info-box">
+            <strong>Mode Pelatihan:</strong> {{ metrics.training_mode }}<br>
+            <strong>Ukuran Dataset:</strong> {{ metrics.raw_samples.toLocaleString() }} sampel mentah →
+            <strong>Augmentasi:</strong> {{ metrics.augmented_samples.toLocaleString() }} sampel teraugmentasi<br>
+            <strong>Metodologi:</strong> Stratified Split + {{ metrics.cv_folds }}-Fold Cross Validation + GridSearch F1-Optimization
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">2. Hyperparameter Tuning (GridSearchCV)</div>
+          <div class="grid grid-2">
+            <div class="comparison-card" v-for="key in ['dt','nb']" :key="key">
+              <div class="comparison-title">{{ metrics[key].name }}</div>
+              <p style="font-size:0.82rem; color:var(--text-muted); margin:0.3rem 0 0.75rem 0;">{{ metrics[key].n_combinations }} kombinasi parameter dievaluasi</p>
+              <pre style="font-size:0.8rem; background:#f8fafc; padding:0.85rem; border-radius:10px; border:1px solid #e2e8f0; overflow-x:auto;">{{ JSON.stringify(metrics[key].best_params, null, 2) }}</pre>
+              <div style="font-size:0.9rem; font-weight:700; color:var(--primary-dark); margin-top:0.5rem;">Best CV F1-Score: {{ metrics[key].best_cv_f1.toFixed(4) }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">3. Hasil Cross-Validation (5-Fold)</div>
+          <div class="table-container table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Model</th><th class="td-numeric">Accuracy (CV)</th><th class="td-numeric">F1-Score (CV)</th><th class="td-numeric">ROC-AUC (CV)</th></tr></thead>
+              <tbody><tr v-for="key in ['dt','nb']" :key="key">
+                <td><strong>{{ metrics[key].name }}</strong></td>
+                <td class="td-numeric">{{ metrics[key].cv_accuracy_mean.toFixed(4) }} ± {{ metrics[key].cv_accuracy_std.toFixed(4) }}</td>
+                <td class="td-numeric">{{ metrics[key].cv_f1_mean.toFixed(4) }} ± {{ metrics[key].cv_f1_std.toFixed(4) }}</td>
+                <td class="td-numeric">{{ metrics[key].cv_roc_auc_mean.toFixed(4) }} ± {{ metrics[key].cv_roc_auc_std.toFixed(4) }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+          <div class="info-box" style="margin-top:1.25rem;">
+            🏆 Model Terbaik Terpilih: <strong>{{ metrics.best_model }}</strong> (F1-Score Test: <strong>{{ metrics[metrics.best_model_key].f1.toFixed(4) }}</strong>, ROC-AUC: <strong>{{ metrics[metrics.best_model_key].roc_auc.toFixed(4) }}</strong>)
+          </div>
+        </div>
+      </section>
+
+      <!-- KONSULTASI -->
+      <section v-if="tab === 'konsultasi' && options">
+        <div class="hero-card">
+          <h1>Konsultasi & Diagnosis Paru</h1>
+          <p>Masukkan data klinis Anda — amati simulasi organ paru secara real-time, lalu jalankan evaluasi risiko AI.</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">1 · Pilih Model Prediksi</div>
+          <div class="radio-group">
+            <span v-for="(info, name) in options.model_info" :key="name"
+              class="radio-pill" :class="{ active: modelKey === info.key }"
+              @click="modelKey = info.key">{{ info.icon }} {{ name }}</span>
+          </div>
+          <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.6rem;" v-if="metrics">
+            F1-Score Test Set: <strong>{{ pct(metrics[modelKey].f1) }}</strong> · Model Terverifikasi Sistem: <strong>{{ metrics.best_model }}</strong>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">2 · Profil Demografi & Fisik</div>
+          <div class="grid grid-3">
+            <div>
+              <div class="field"><label class="field-label">Nama Lengkap</label><input type="text" v-model="profile.nama" placeholder="Contoh: Budi Santoso"></div>
+              <div class="field">
+                <label class="field-label">Umur: <strong>{{ profile.umur }} Tahun</strong></label>
+                <input type="range" :min="options.ranges.umur[0]" :max="options.ranges.umur[1]" v-model.number="profile.umur">
+              </div>
+            </div>
+            <div>
+              <div class="field"><label class="field-label">Jenis Kelamin</label>
+                <select v-model="profile.jenis_kelamin"><option>Pria</option><option>Wanita</option></select></div>
+              <div class="field"><label class="field-label">Tinggi Badan (cm)</label>
+                <input type="number" min="100" max="220" v-model.number="profile.tinggi_cm"></div>
+            </div>
+            <div>
+              <div class="field"><label class="field-label">Berat Badan (kg)</label>
+                <input type="number" min="30" max="200" v-model.number="profile.berat_kg"></div>
+              <div class="field" v-if="bmi"><label class="field-label">Indeks Massa Tubuh (BMI)</label>
+                <div class="metric-card" style="padding:0.5rem 0.8rem;"><div class="value" style="font-size:1.1rem; color:var(--accent);">{{ bmi }} · {{ bmiKategori }}</div></div></div>
+            </div>
+          </div>
+          <div style="font-size:0.82rem; color:var(--text-muted);">Kelompok Usia Dataset: <strong>{{ kategoriUsia }}</strong></div>
+        </div>
+
+        <!-- SIMULATOR PARU & ROKOK -->
+        <div class="section-card">
+          <div class="section-title">3 · Visualisasi Interaktif & Riwayat Paparan</div>
+          
+          <!-- Smoking Panel Dashboard Widgets -->
+          <div class="grid grid-4" style="margin-bottom:1.25rem;">
+            <div class="metric-card">
+              <div class="label">Lama Merokok</div>
+              <div class="value">🚬 {{ profile.lama_merokok }} Thn</div>
+            </div>
+            <div class="metric-card">
+              <div class="label">Konsumsi Harian</div>
+              <div class="value">🚬 {{ profile.batang_per_hari }}/Hari</div>
+            </div>
+            <div class="metric-card">
+              <div class="label">Estimasi Kerusakan</div>
+              <div class="value" :style="{ color: (lungTier ? lungTier.lung_damage : 0) > 50 ? '#dc2626' : 'var(--primary-dark)' }">
+                {{ lungTier ? lungTier.lung_damage : 0 }}%
+              </div>
+            </div>
+            <div class="metric-card">
+              <div class="label">Status Live</div>
+              <div class="value" style="font-size:1.1rem; margin-top:0.4rem;">
+                <span v-if="!lungTier || !lungTier.tier_key" class="badge badge-success">🟢 Healthy</span>
+                <span v-else-if="lungTier.tier_pesan.tier_rank === 1" class="badge badge-warning">🟡 Mild Risk</span>
+                <span v-else-if="lungTier.tier_pesan.tier_rank === 2" class="badge badge-warning" style="background:#ffedd5; color:#c2410c;">🟠 Moderate Risk</span>
+                <span v-else class="badge badge-danger">🔴 High Risk</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-2">
+            <div class="lung-container">
+              <iframe class="lung-frame" :srcdoc="lungWidgetHtml" title="Simulasi Paru Interactive"></iframe>
+            </div>
+            <div>
+              <div class="field">
+                <label class="field-label">Keluhan Gejala Respirasi</label>
+                <textarea rows="7" v-model="profile.keluhan" placeholder="Deskripsikan keluhan seperti sesak napas, batuk kronis, nyeri dada, atau dahak..."></textarea>
+              </div>
+              <div v-if="lungTier" class="progress-container" style="margin-top:1rem;">
+                <div class="progress-label">
+                  <span>Paparan Kumulatif</span>
+                  <span>{{ lungTier.progress_label }}</span>
+                </div>
+                <div class="progress-bar-track" style="height:12px;">
+                  <div class="progress-bar-fill" :style="{ width: (lungTier.progress*100) + '%' }"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="lungTier && !lungTier.tier_key" class="info-box" style="margin-top:1.25rem;">
+            ✨ <strong>Kondisi Paru Sehat:</strong> Tidak terdeteksi paparan rokok signifikan. Pertahankan gaya hidup sehat!
+          </div>
+
+          <div v-if="lungTier && lungTier.tier_key" style="margin-top:1.25rem;">
+            <div v-html="lungTier.tier_alert_html"></div>
+            <div v-if="lungTier.quit && lungTier.quit.tips.length" class="section-card" style="margin-top:1rem; background:#f8fafc;">
+              <strong style="color:var(--text-main);">💡 Panduan Edukasi & Intervensi (Tier {{ lungTier.tier_pesan.tier_rank }})</strong>
+              <ul style="font-size:0.88rem; color:#334155; margin-top:0.5rem; padding-left:1.2rem;">
+                <li v-for="(tip, i) in lungTier.quit.tips" :key="i" v-html="tip" style="margin-bottom:0.3rem;"></li>
+              </ul>
+            </div>
+            <details style="margin-top:0.75rem;" v-if="lungTier.quit && lungTier.quit.layanan_html">
+              <summary style="cursor:pointer; font-weight:700; color:var(--primary-dark);">🚭 Komunitas & Layanan Dukungan Program Berhenti Merokok</summary>
+              <div v-html="lungTier.quit.layanan_html" style="margin-top:0.5rem;"></div>
+            </details>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">4 · Faktor Gaya Hidup & Komorbiditas</div>
+          <div class="grid grid-2">
+            <div class="field">
+              <label class="field-label">Status Merokok</label>
+              <select v-model="userInput.Merokok">
+                <option v-for="o in options.merokok_options" :key="o" :value="o">{{ o }}</option>
+              </select>
+            </div>
+            <div class="field" v-for="col in Object.keys(options.other_features)" :key="col">
+              <label class="field-label">{{ options.column_labels[col] || col }}</label>
+              <select v-model="userInput[col]">
+                <option v-for="o in options.other_features[col]" :key="o" :value="o">{{ o }}</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" style="margin-top:1rem;" @click="runDiagnosis" :disabled="predicting">
+            {{ predicting ? 'Menganalisis Data Medis…' : '🔬 Jalankan Diagnosis Screening' }}
+          </button>
+        </div>
+
+        <!-- MEDICAL REPORT PREDICT RESULT -->
+        <div v-if="lastDiagnosis" class="report-card">
+          <div class="section-title" style="justify-content:center; border:none; margin-bottom:0.5rem;">Laporan Hasil Diagnostic AI</div>
+          
+          <div class="score-circle" :style="{ background: lastDiagnosis.hasil === 'Ya' ? 'linear-gradient(135deg, #ef4444, #b91c1c)' : 'linear-gradient(135deg, #10b981, #047857)' }">
+            <div class="number">{{ lastDiagnosis.skor_klinis }}</div>
+            <div class="unit">Skor Risiko</div>
+          </div>
+
+          <div style="margin-bottom:1rem;">
+            <span :class="lastDiagnosis.hasil === 'Ya' ? 'badge badge-danger' : 'badge badge-success'" style="font-size:1rem; padding:0.5rem 1.25rem;">
+              {{ lastDiagnosis.hasil === 'Ya' ? '⚠️ Risiko Gangguan Paru Terdeteksi' : '✅ Risiko Gangguan Rendah' }}
+            </span>
+          </div>
+
+          <div style="max-width:600px; margin:0 auto 1.25rem auto; padding:1rem; border-radius:12px; background:#f8fafc; border:1px solid var(--border-color);"
+            v-html="lastDiagnosis.punchline"></div>
+
+          <div style="max-width:600px; margin:0 auto 1.25rem auto; text-align:left;">
+            <div style="font-weight:700; font-size:0.9rem; margin-bottom:0.4rem; color:var(--text-main);">Faktor Risiko Utama Teridentifikasi:</div>
+            <ul style="font-size:0.85rem; color:#334155; padding-left:1.2rem; margin:0;">
+              <li v-for="(f, i) in lastDiagnosis.faktor_risiko" :key="i" style="margin-bottom:0.25rem;">{{ f }}</li>
+            </ul>
+          </div>
+
+          <div class="info-box" style="text-align:left;" v-if="lastDiagnosis.adjusted || lastDiagnosis.ml_hasil !== lastDiagnosis.hasil">
+            <strong>Penyesuaian Aturan Klinis:</strong> Prediksi ML Raw ({{ lastDiagnosis.ml_hasil }}) disesuaikan menjadi Final (<strong>{{ lastDiagnosis.hasil }}</strong>) berdasarkan ambang batas klinis.
+            <ul style="margin-top:0.3rem; padding-left:1.2rem;"><li v-for="(a,i) in lastDiagnosis.alasan_koreksi" :key="i">{{ a }}</li></ul>
+          </div>
+
+          <div style="max-width:600px; margin:1rem auto; text-align:left;" v-if="lastDiagnosis.proba">
+            <div style="font-weight:700; font-size:0.9rem; margin-bottom:0.5rem;">Probabilitas Distribusi Model:</div>
+            <div v-for="(p, label) in lastDiagnosis.proba" :key="label" style="margin-bottom:0.5rem;">
+              <div class="progress-label"><span>{{ label }}</span><span>{{ pct(p) }}</span></div>
+              <div class="progress-bar-track"><div class="progress-bar-fill" :style="{ width: (p*100) + '%' }"></div></div>
+            </div>
+          </div>
+
+          <p style="font-size:0.95rem; color:var(--text-main); max-width:650px; margin:1.25rem auto 0 auto; line-height:1.6; font-weight:500;">
+            {{ lastDiagnosis.saran_klinis }}
+          </p>
+
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:1.5rem;">
+            ⚠️ <em>Catatan: Hasil ini merupakan screening berbasis Machine Learning dan bukan merupakan diagnosis medis final. Selalu konsultasikan dengan dokter spesialis paru untuk verifikasi klinis.</em>
+          </div>
+        </div>
+      </section>
+
+      <!-- EVALUASI MODEL -->
+      <section v-if="tab === 'evaluasi' && metrics">
+        <div class="hero-card">
+          <h1>Evaluasi & Metrik Model</h1>
+          <p>Analisis komparatif performa model — Matriks Evaluasi, Classification Report, dan Kurva ROC.</p>
+        </div>
+
+        <!-- MODEL COMPARISON CARDS -->
+        <div class="section-card">
+          <div class="section-title">Perbandingan Performa Model (Data Test)</div>
+          <div class="grid grid-2" style="margin-bottom:1.5rem;">
+            <div class="comparison-card" :class="{ highlight: metrics.best_model_key === 'dt' }">
+              <div class="comparison-header">
+                <div class="comparison-title">🌳 Decision Tree</div>
+                <span v-if="metrics.best_model_key === 'dt'" class="badge badge-success">Terbaik</span>
+              </div>
+              <div class="grid grid-2" style="margin-top:1rem;">
+                <div class="metric-card"><div class="label">Accuracy</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.dt.accuracy*100)+'%'}"></div></div>
+                  {{ pct(metrics.dt.accuracy) }}
+                </div></div>
+                <div class="metric-card"><div class="label">Precision</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.dt.precision*100)+'%'}"></div></div>
+                  {{ pct(metrics.dt.precision) }}
+                </div></div>
+                <div class="metric-card"><div class="label">Recall</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.dt.recall*100)+'%'}"></div></div>
+                  {{ pct(metrics.dt.recall) }}
+                </div></div>
+                <div class="metric-card"><div class="label">F1-Score</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.dt.f1*100)+'%'}"></div></div>
+                  {{ pct(metrics.dt.f1) }}
+                </div></div>
+              </div>
+            </div>
+
+            <div class="comparison-card" :class="{ highlight: metrics.best_model_key === 'nb' }">
+              <div class="comparison-header">
+                <div class="comparison-title">📊 Naive Bayes</div>
+                <span v-if="metrics.best_model_key === 'nb'" class="badge badge-success">Terbaik</span>
+              </div>
+              <div class="grid grid-2" style="margin-top:1rem;">
+                <div class="metric-card"><div class="label">Accuracy</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.nb.accuracy*100)+'%'}"></div></div>
+                  {{ pct(metrics.nb.accuracy) }}
+                </div></div>
+                <div class="metric-card"><div class="label">Precision</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.nb.precision*100)+'%'}"></div></div>
+                  {{ pct(metrics.nb.precision) }}
+                </div></div>
+                <div class="metric-card"><div class="label">Recall</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.nb.recall*100)+'%'}"></div></div>
+                  {{ pct(metrics.nb.recall) }}
+                </div></div>
+                <div class="metric-card"><div class="label">F1-Score</div><div class="value" style="font-size:1.3rem;">
+                  <div class="progress-bar-track" style="height:6px; margin-bottom:0.4rem;"><div class="progress-bar-fill" :style="{width: (metrics.nb.f1*100)+'%'}"></div></div>
+                  {{ pct(metrics.nb.f1) }}
+                </div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabs">
+            <button class="tab-btn" :class="{active: evalTab==='dt'}" @click="evalTab='dt'">Decision Tree Detail</button>
+            <button class="tab-btn" :class="{active: evalTab==='nb'}" @click="evalTab='nb'">Naive Bayes Detail</button>
+            <button class="tab-btn" :class="{active: evalTab==='roc'}" @click="evalTab='roc'">Kurva ROC</button>
+          </div>
+
+          <div v-if="evalTab === 'dt' || evalTab === 'nb'">
+            <div class="grid grid-2" style="margin-bottom:1.5rem;">
+              <div>
+                <div class="section-title">Classification Report</div>
+                <div class="table-container table-scroll">
+                  <table class="data-table">
+                    <thead><tr><th>Kelas</th><th class="td-numeric">Precision</th><th class="td-numeric">Recall</th><th class="td-numeric">F1-Score</th></tr></thead>
+                    <tbody>
+                      <tr><td>Tidak Risiko (0)</td><td class="td-numeric">{{ metrics[evalTab].report['0'].precision.toFixed(4) }}</td><td class="td-numeric">{{ metrics[evalTab].report['0'].recall.toFixed(4) }}</td><td class="td-numeric">{{ metrics[evalTab].report['0']['f1-score'].toFixed(4) }}</td></tr>
+                      <tr><td>Risiko (1)</td><td class="td-numeric">{{ metrics[evalTab].report['1'].precision.toFixed(4) }}</td><td class="td-numeric">{{ metrics[evalTab].report['1'].recall.toFixed(4) }}</td><td class="td-numeric">{{ metrics[evalTab].report['1']['f1-score'].toFixed(4) }}</td></tr>
+                      <tr><td><strong>Weighted Avg</strong></td><td class="td-numeric"><strong>{{ metrics[evalTab].report['weighted avg'].precision.toFixed(4) }}</strong></td><td class="td-numeric"><strong>{{ metrics[evalTab].report['weighted avg'].recall.toFixed(4) }}</strong></td><td class="td-numeric"><strong>{{ metrics[evalTab].report['weighted avg']['f1-score'].toFixed(4) }}</strong></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <div class="section-title">Confusion Matrix</div>
+                <div class="table-container table-scroll">
+                  <table class="data-table">
+                    <thead><tr><th></th><th class="td-numeric">Prediksi: Tidak</th><th class="td-numeric">Prediksi: Ya</th></tr></thead>
+                    <tbody>
+                      <tr><td><strong>Aktual: Tidak</strong></td><td class="td-numeric" style="background:#f0fdf4; font-weight:700;">{{ metrics[evalTab].confusion[0][0] }}</td><td class="td-numeric" style="background:#fef2f2;">{{ metrics[evalTab].confusion[0][1] }}</td></tr>
+                      <tr><td><strong>Aktual: Ya</strong></td><td class="td-numeric" style="background:#fef2f2;">{{ metrics[evalTab].confusion[1][0] }}</td><td class="td-numeric" style="background:#f0fdf4; font-weight:700;">{{ metrics[evalTab].confusion[1][1] }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <template v-if="evalTab === 'dt' && metrics.dt.feature_importances">
+              <div class="section-title">Feature Importance (Decision Tree)</div>
+              <div class="section-card" style="background:#f8fafc;">
+                <div v-for="(imp, i) in sortedImportances" :key="i" style="margin-bottom:0.75rem;">
+                  <div class="progress-label"><span>{{ imp.label }}</span><span>{{ imp.value.toFixed(4) }}</span></div>
+                  <div class="progress-bar-track"><div class="progress-bar-fill" :style="{ width: (imp.value / maxImportance * 100) + '%' }"></div></div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div v-if="evalTab === 'roc'" style="text-align:center; padding:1rem 0;">
+            <svg viewBox="0 0 320 320" style="width:100%; max-width:420px; display:block; margin:0 auto;">
+              <line x1="40" y1="280" x2="300" y2="280" stroke="#cbd5e1" stroke-width="1.5" />
+              <line x1="40" y1="20" x2="40" y2="280" stroke="#cbd5e1" stroke-width="1.5" />
+              <line x1="40" y1="280" x2="300" y2="20" stroke="#94a3b8" stroke-dasharray="4 4" stroke-width="1.5" />
+              <polyline :points="rocPoints('dt')" fill="none" stroke="#059669" stroke-width="3" />
+              <polyline :points="rocPoints('nb')" fill="none" stroke="#0284c7" stroke-width="3" />
+            </svg>
+            <div style="display:flex; gap:1.5rem; justify-content:center; font-size:0.85rem; margin-top:1rem; font-weight:600;">
+              <span><span style="display:inline-block; width:12px; height:12px; background:#059669; border-radius:50%; margin-right:6px;"></span>Decision Tree (AUC={{ metrics.dt.roc_auc.toFixed(4) }})</span>
+              <span><span style="display:inline-block; width:12px; height:12px; background:#0284c7; border-radius:50%; margin-right:6px;"></span>Naive Bayes (AUC={{ metrics.nb.roc_auc.toFixed(4) }})</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ANALYTICS -->
+      <section v-if="tab === 'analytics' && metrics">
+        <div class="hero-card">
+          <h1>Visual Analytics</h1>
+          <p>Grafik interaktif ECharts — Radar Perbandingan, Feature Importance, Kurva ROC, dan Visual Heatmap Confusion Matrix.</p>
+        </div>
+
+        <div class="grid grid-2 chart-grid">
+          <div class="section-card chart-card">
+            <div class="chart-card-title"><span>📡 Radar Evaluasi Model</span></div>
+            <div class="chart-box" ref="radarChart"></div>
+          </div>
+
+          <div class="section-card chart-card">
+            <div class="chart-card-title"><span>📶 Top Feature Importances</span></div>
+            <div class="chart-box" ref="featureChart"></div>
+          </div>
+
+          <div class="section-card chart-card">
+            <div class="chart-card-title"><span>📈 ROC Area Under Curve</span></div>
+            <div class="chart-box" ref="rocChart"></div>
+          </div>
+
+          <div class="section-card chart-card">
+            <div class="chart-card-title">
+              <span>🔢 Heatmap Confusion Matrix</span>
+              <span class="chart-toggle">
+                <span class="radio-pill" :class="{ active: analyticsCmModel === 'dt' }" @click="setAnalyticsCmModel('dt')">Decision Tree</span>
+                <span class="radio-pill" :class="{ active: analyticsCmModel === 'nb' }" @click="setAnalyticsCmModel('nb')">Naive Bayes</span>
+              </span>
+            </div>
+            <div class="chart-box" ref="cmChart"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIWAYAT -->
+      <section v-if="tab === 'riwayat'">
+        <div class="hero-card">
+          <h1>Riwayat Screening Medis</h1>
+          <p>Catatan histori diagnosis dan parameter masukan pasien selama sesi aktif.</p>
+        </div>
+
+        <div class="section-card">
+          <div v-if="!history.length" style="text-align:center; padding:3rem 1rem; color:var(--text-muted);">
+            <div style="font-size:2.5rem; margin-bottom:0.5rem;">📋</div>
+            <div style="font-weight:700; font-size:1.1rem; color:var(--text-main);">Belum Ada Riwayat Screening</div>
+            <p style="font-size:0.88rem; margin-top:0.25rem;">Jalankan konsultasi pada tab "Konsultasi" untuk mencatat evaluasi risiko pertama Anda.</p>
+          </div>
+
+          <template v-else>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+              <div class="metric-card" style="padding:0.5rem 1.25rem;"><div class="label">Total Catatan</div><div class="value" style="font-size:1.2rem;">{{ history.length }}</div></div>
+              <button class="btn btn-danger" @click="clearHistory">Hapus Semua Riwayat</button>
+            </div>
+
+            <details class="history-item" v-for="(item, i) in reversedHistory" :key="i" :open="i===0">
+              <summary>
+                {{ item.hasil === 'Ya' ? '🔴' : '🟢' }}
+                <strong>{{ item.profile.nama || ('Pasien Sesi #' + (history.length - i)) }}</strong> — 
+                <span :style="{ color: item.hasil === 'Ya' ? '#dc2626' : '#16a34a' }">{{ item.hasil === 'Ya' ? 'Risiko Terdeteksi' : 'Risiko Rendah' }}</span> 
+                ({{ item.profile.umur }} Thn) · Model: {{ item.model }}
+              </summary>
+              <div style="margin-top:0.85rem; padding-top:0.85rem; border-top:1px solid var(--border-color); font-size:0.85rem; color:var(--text-main); line-height:1.6;">
+                <div><strong>Model Digunakan:</strong> {{ item.model }} · <strong>Hasil Final:</strong> {{ item.hasil }}</div>
+                <div v-if="item.smoking_tier"><strong>Tingkat Paparan Rokok:</strong> Tier {{ item.smoking_tier.toUpperCase() }} — <em>"{{ item.smoking_quote }}"</em></div>
+                <div><strong>Umur:</strong> {{ item.profile.umur }} Thn · <strong>BMI:</strong> {{ item.profile.bmi || '-' }} ({{ item.profile.bmi_kategori || '-' }}) · <strong>Gender:</strong> {{ item.profile.jenis_kelamin }}</div>
+                <div><strong>Skor Risiko Klinis:</strong> {{ item.skor_klinis }}/100</div>
+                <div v-if="item.adjusted" style="color:#b45309; font-weight:600;">⚠️ ML Raw {{ item.ml_hasil }} → Penyesuaian Klinis: {{ item.hasil }}</div>
+                <div style="margin-top:0.5rem;" class="grid grid-2">
+                  <div v-for="(val, col) in item.input" :key="col" style="background:#f8fafc; padding:0.4rem 0.6rem; border-radius:6px; font-size:0.8rem;">
+                    <strong>{{ (options && options.column_labels[col]) || col }}:</strong> {{ val }}
+                  </div>
+                </div>
+              </div>
+            </details>
+          </template>
+        </div>
+      </section>
+
+    </main>
+  </template>
+</div>
+
+<script>
+const { createApp } = Vue;
+
+createApp({
+  data() {
+    return {
+      ready: false,
+      tab: 'beranda',
+      menu: [
+        { key: 'beranda', label: 'Beranda' },
+        { key: 'preprocessing', label: 'Dataset & Preprocessing' },
+        { key: 'pipeline', label: 'Pipeline ML' },
+        { key: 'konsultasi', label: 'Konsultasi' },
+        { key: 'evaluasi', label: 'Evaluasi Model' },
+        { key: 'analytics', label: 'Analytics' },
+        { key: 'riwayat', label: 'Riwayat' },
+      ],
+      beranda: null,
+      prep: null,
+      prepTab: 'raw',
+      metrics: null,
+      options: null,
+      evalTab: 'dt',
+
+      modelKey: 'dt',
+      profile: {
+        nama: '', umur: 25, jenis_kelamin: 'Pria', tinggi_cm: 170, berat_kg: 65,
+        batang_per_hari: 0, lama_merokok: 0, keluhan: '',
+      },
+      userInput: {
+        Merokok: null, Bekerja: '', Rumah_Tangga: '', Aktivitas_Begadang: '',
+        Aktivitas_Olahraga: '', Asuransi: '', Penyakit_Bawaan: '',
+      },
+      lungWidgetHtml: '',
+      lungTier: null,
+      lungDebounce: null,
+
+      predicting: false,
+      lastDiagnosis: null,
+      history: [],
+
+      analyticsCmModel: 'dt',
+    };
+  },
+  created() {
+    this.charts = { radar: null, feature: null, roc: null, cm: null };
+  },
+  computed: {
+    bmi() {
+      const t = this.profile.tinggi_cm / 100;
+      if (!t || !this.profile.berat_kg) return null;
+      return Math.round((this.profile.berat_kg / (t * t)) * 10) / 10;
+    },
+    bmiKategori() {
+      if (!this.bmi) return '-';
+      if (this.bmi < 18.5) return 'Kurus';
+      if (this.bmi < 25) return 'Normal';
+      if (this.bmi < 30) return 'Gemuk';
+      return 'Obesitas';
+    },
+    kategoriUsia() { return this.profile.umur <= 44 ? 'Muda' : 'Tua'; },
+    reversedHistory() { return [...this.history].reverse(); },
+    sortedImportances() {
+      if (!this.metrics || !this.metrics.dt.feature_importances) return [];
+      const names = this.metrics.dt.feature_importances.map((v, i) => ({
+        label: this.featureLabel(i), value: v,
+      }));
+      return names.sort((a, b) => a.value - b.value);
+    },
+    maxImportance() {
+      return Math.max(...this.sortedImportances.map(i => i.value), 0.001);
+    },
+  },
+  methods: {
+    pct(x) { return (x * 100).toFixed(1) + '%'; },
+    setTab(key) {
+      this.tab = key;
+      if (key === 'analytics') {
+        this.$nextTick(() => this.drawCharts());
+      }
+    },
+    featureLabel(i) {
+      const names = (this.featureNames || []);
+      const col = names[i] || ('fitur_' + i);
+      return this.prettyFeatureName(col);
+    },
+    prettyFeatureName(col) {
+      const map = {
+        umur: 'Umur', pack_years: 'Pack-years', batang_hari: 'Batang/hari',
+        lama_merokok: 'Lama merokok', jenis_kelamin: 'Jenis kelamin',
+        merokok_aktif: 'Merokok aktif', bekerja: 'Bekerja', rumah_tangga: 'Rumah tangga',
+        begadang: 'Begadang', olahraga_jarang: 'Olahraga jarang', asuransi: 'Asuransi',
+        penyakit_bawaan: 'Penyakit bawaan',
+      };
+      return map[col] || col;
+    },
+    rocPoints(key) {
+      if (!this.metrics) return '';
+      const roc = this.metrics[key].roc_curve;
+      return roc.fpr.map((f, i) => {
+        const x = 40 + f * 260;
+        const y = 280 - roc.tpr[i] * 260;
+        return x + ',' + y;
+      }).join(' ');
+    },
+    async pollHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        if (data.ready) {
+          this.ready = true;
+          this.loadAll();
+        } else {
+          setTimeout(() => this.pollHealth(), 1200);
+        }
+      } catch (e) {
+        setTimeout(() => this.pollHealth(), 1500);
+      }
+    },
+    async loadAll() {
+      const [beranda, prep, metrics, options, features] = await Promise.all([
+        fetch('/beranda').then(r => r.json()),
+        fetch('/preprocessing').then(r => r.json()),
+        fetch('/metrics').then(r => r.json()),
+        fetch('/dataset/options').then(r => r.json()),
+        fetch('/features').then(r => r.json()),
+      ]);
+      this.beranda = beranda;
+      this.prep = prep;
+      this.metrics = metrics;
+      this.options = options;
+      this.featureNames = features.feature_names;
+
+      this.userInput.Bekerja = options.other_features.Bekerja[0];
+      this.userInput.Rumah_Tangga = options.other_features.Rumah_Tangga[0];
+      this.userInput.Aktivitas_Begadang = options.other_features.Aktivitas_Begadang[0];
+      this.userInput.Aktivitas_Olahraga = options.other_features.Aktivitas_Olahraga[0];
+      this.userInput.Asuransi = options.other_features.Asuransi[0];
+      this.userInput.Penyakit_Bawaan = options.other_features.Penyakit_Bawaan[0];
+      this.userInput.Merokok = options.merokok_options[0];
+
+      const widgetRes = await fetch('/lung-widget?batang=0&lama=0');
+      this.lungWidgetHtml = await widgetRes.text();
+      this.fetchLungTier();
+
+      this.$nextTick(() => this.drawCharts());
+    },
+    async fetchLungTier() {
+      const q = new URLSearchParams({
+        lama: this.profile.lama_merokok, batang: this.profile.batang_per_hari, umur: this.profile.umur,
+      });
+      const res = await fetch('/lung/tier?' + q.toString());
+      this.lungTier = await res.json();
+    },
+    onLungMessage(e) {
+      if (e.data && e.data.type === 'lung-change') {
+        this.profile.batang_per_hari = e.data.batang;
+        this.profile.lama_merokok = e.data.lama;
+        clearTimeout(this.lungDebounce);
+        this.lungDebounce = setTimeout(() => this.fetchLungTier(), 250);
+      }
+    },
+    async runDiagnosis() {
+      this.predicting = true;
+      try {
+        const payload = {
+          profile: this.profile,
+          user_input: this.userInput,
+          model_key: this.modelKey,
+        };
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const result = await res.json();
+        this.lastDiagnosis = result;
+        this.history.push(result);
+      } finally {
+        this.predicting = false;
+      }
+    },
+    clearHistory() {
+      this.history = [];
+      this.lastDiagnosis = null;
+    },
+
+    // ===== Analytics (ECharts) =====
+    setAnalyticsCmModel(key) {
+      this.analyticsCmModel = key;
+      this.drawCmChart();
+    },
+    drawCharts() {
+      this.drawRadarChart();
+      this.drawFeatureChart();
+      this.drawRocChart();
+      this.drawCmChart();
+    },
+    resizeCharts() {
+      Object.values(this.charts || {}).forEach((c) => { if (c) c.resize(); });
+    },
+    drawRadarChart() {
+      const el = this.$refs.radarChart;
+      if (!el || !this.metrics || !this.metrics.dt || !this.metrics.nb) return;
+      if (this.charts.radar) { this.charts.radar.dispose(); }
+      this.charts.radar = echarts.init(el);
+      const dt = this.metrics.dt, nb = this.metrics.nb;
+      this.charts.radar.setOption({
+        color: ['#059669', '#0284c7'],
+        tooltip: {},
+        legend: { data: ['Decision Tree', 'Naive Bayes'], bottom: 0, textStyle: { color: '#334155', fontSize: 11 } },
+        radar: {
+          indicator: [
+            { name: 'Accuracy', max: 1 },
+            { name: 'Precision', max: 1 },
+            { name: 'Recall', max: 1 },
+            { name: 'F1 Score', max: 1 },
+          ],
+          center: ['50%', '48%'],
+          radius: '62%',
+          splitArea: { areaStyle: { color: ['#f8fafc', '#ecfdf5', '#f8fafc', '#ecfdf5'] } },
+          axisName: { color: '#334155', fontSize: 11 },
+          splitLine: { lineStyle: { color: '#e2e8f0' } },
+          axisLine: { lineStyle: { color: '#cbd5e1' } },
+        },
+        series: [{
+          type: 'radar',
+          data: [
+            { value: [dt.accuracy, dt.precision, dt.recall, dt.f1], name: 'Decision Tree', areaStyle: { opacity: 0.2 } },
+            { value: [nb.accuracy, nb.precision, nb.recall, nb.f1], name: 'Naive Bayes', areaStyle: { opacity: 0.2 } },
+          ],
+        }],
+      });
+    },
+    drawFeatureChart() {
+      const el = this.$refs.featureChart;
+      if (!el || !this.metrics) return;
+      const raw = this.metrics.feature_importances
+        || (this.metrics.dt && this.metrics.dt.feature_importances)
+        || [];
+      if (!raw.length) return;
+      const names = this.metrics.feature_names || this.featureNames || [];
+      let pairs = raw.map((v, i) => ({ name: names[i] ? this.prettyFeatureName(names[i]) : ('Feature ' + (i + 1)), value: v }));
+      pairs.sort((a, b) => b.value - a.value);
+      const sorted = pairs.reverse();
+
+      if (this.charts.feature) { this.charts.feature.dispose(); }
+      this.charts.feature = echarts.init(el);
+      this.charts.feature.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        grid: { left: '32%', right: '10%', top: 15, bottom: 15 },
+        xAxis: { type: 'value', axisLabel: { color: '#64748b', fontSize: 10 }, splitLine: { lineStyle: { color: '#eef2f7' } } },
+        yAxis: { type: 'category', data: sorted.map((p) => p.name), axisLabel: { color: '#334155', fontSize: 11 } },
+        series: [{
+          type: 'bar',
+          data: sorted.map((p) => p.value),
+          barWidth: '55%',
+          itemStyle: { color: '#059669', borderRadius: [0, 6, 6, 0] },
+          emphasis: { itemStyle: { color: '#047857' } },
+        }],
+      });
+    },
+    drawRocChart() {
+      const el = this.$refs.rocChart;
+      if (!el || !this.metrics) return;
+
+      let rocSets = [];
+      if (this.metrics.roc_curve) {
+        rocSets.push({ name: 'ROC', fpr: this.metrics.roc_curve.fpr, tpr: this.metrics.roc_curve.tpr, auc: this.metrics.roc_curve.auc });
+      } else {
+        if (this.metrics.dt && this.metrics.dt.roc_curve) {
+          rocSets.push({ name: 'Decision Tree', fpr: this.metrics.dt.roc_curve.fpr, tpr: this.metrics.dt.roc_curve.tpr, auc: this.metrics.dt.roc_auc });
+        }
+        if (this.metrics.nb && this.metrics.nb.roc_curve) {
+          rocSets.push({ name: 'Naive Bayes', fpr: this.metrics.nb.roc_curve.fpr, tpr: this.metrics.nb.roc_curve.tpr, auc: this.metrics.nb.roc_auc });
+        }
+      }
+      if (!rocSets.length) return;
+
+      if (this.charts.roc) { this.charts.roc.dispose(); }
+      this.charts.roc = echarts.init(el);
+      const aucTitle = rocSets.map((s) => s.name + ' AUC=' + (s.auc != null ? s.auc.toFixed(3) : '-')).join('  ·  ');
+
+      this.charts.roc.setOption({
+        color: ['#059669', '#0284c7'],
+        title: { text: aucTitle, left: 'center', top: 0, textStyle: { fontSize: 12, color: '#0f172a', fontWeight: 700 } },
+        tooltip: { trigger: 'axis' },
+        legend: { data: rocSets.map((s) => s.name).concat(['Random']), bottom: 0, textStyle: { color: '#334155', fontSize: 11 } },
+        grid: { top: 45, left: 50, right: 20, bottom: 40 },
+        xAxis: { type: 'value', name: 'False Positive Rate', min: 0, max: 1, nameLocation: 'middle', nameGap: 25, nameTextStyle: { color: '#64748b', fontSize: 11 } },
+        yAxis: { type: 'value', name: 'True Positive Rate', min: 0, max: 1, nameLocation: 'middle', nameGap: 35, nameTextStyle: { color: '#64748b', fontSize: 11 } },
+        series: [
+          ...rocSets.map((s) => ({
+            name: s.name,
+            type: 'line',
+            smooth: true,
+            showSymbol: false,
+            data: s.fpr.map((f, idx) => [f, s.tpr[idx]]),
+            lineStyle: { width: 2.5 },
+          })),
+          {
+            name: 'Random',
+            type: 'line',
+            data: [[0, 0], [1, 1]],
+            showSymbol: false,
+            lineStyle: { type: 'dashed', color: '#94a3b8', width: 1.5 },
+          },
+        ],
+      });
+    },
+    drawCmChart() {
+      const el = this.$refs.cmChart;
+      if (!el || !this.metrics) return;
+      const key = this.metrics[this.analyticsCmModel] ? this.analyticsCmModel : 'dt';
+      const m = this.metrics[key] || {};
+      const cm = m.confusion || m.confusion_matrix || m.cm || this.metrics.confusion_matrix || this.metrics.cm;
+      if (!cm) return;
+
+      if (this.charts.cm) { this.charts.cm.dispose(); }
+      this.charts.cm = echarts.init(el);
+
+      const predLabels = ['Pred: Tidak', 'Pred: Ya'];
+      const actualLabels = ['Aktual: Tidak', 'Aktual: Ya'];
+      const data = [];
+      let maxVal = 0;
+      for (let r = 0; r < cm.length; r++) {
+        for (let c = 0; c < cm[r].length; c++) {
+          data.push([c, r, cm[r][c]]);
+          if (cm[r][c] > maxVal) maxVal = cm[r][c];
+        }
+      }
+
+      this.charts.cm.setOption({
+        tooltip: { position: 'top' },
+        grid: { top: 20, left: 90, right: 20, bottom: 60 },
+        xAxis: { type: 'category', data: predLabels, splitArea: { show: true }, axisLabel: { color: '#334155', fontSize: 11 } },
+        yAxis: { type: 'category', data: actualLabels, splitArea: { show: true }, axisLabel: { color: '#334155', fontSize: 11 } },
+        visualMap: {
+          min: 0, max: maxVal || 1, calculable: true, orient: 'horizontal',
+          left: 'center', bottom: 0, itemWidth: 12, itemHeight: 90,
+          inRange: { color: ['#ecfdf5', '#059669', '#065f46'] },
+          textStyle: { color: '#64748b', fontSize: 10 },
+        },
+        series: [{
+          type: 'heatmap',
+          data,
+          label: { show: true, color: '#0f172a', fontWeight: 700 },
+          itemStyle: { borderColor: '#fff', borderWidth: 2 },
+          emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(15,23,42,0.3)' } },
+        }],
+      });
+    },
+  },
+  watch: {
+    metrics() {
+      if (this.tab === 'analytics') {
+        this.$nextTick(() => this.drawCharts());
+      }
+    },
+  },
+  mounted() {
+    window.addEventListener('message', this.onLungMessage);
+    window.addEventListener('resize', this.resizeCharts);
+    this.pollHealth();
+  },
+  beforeUnmount() {
+    window.removeEventListener('message', this.onLungMessage);
+    window.removeEventListener('resize', this.resizeCharts);
+    Object.values(this.charts || {}).forEach((c) => { if (c) c.dispose(); });
+  },
+}).mount('#app');
+</script>
+</body>
+</html>
